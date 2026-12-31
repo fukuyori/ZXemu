@@ -83,14 +83,25 @@ RAM CONSTANT MEMORY
 VARIABLE BORDER       \ 0-7
 VARIABLE FLASH-OFFSET \ 0, or 256 cells in the 16 pictures of 32 with the flashing colours swapped
 VARIABLE NEXT-ROW VARIABLE NEXT-COL VARIABLE NEXT-FIXED \ the first group not drawn, and its T-state
+0 VALUE FAST-OPTIONS \ bit 0: whole rows, bit 1: border sync, bit 2: sound sync
 : GROUP ( line col -- byte attribute-entry ) \ of the screen
  OVER CELLS LINE-ADDRESS + @ OVER + C@ CELLS EXPAND + @ -ROT
  SWAP 3 RSHIFT 5 LSHIFT + ATTRS + C@ CELLS FLASH-OFFSET @ + ;
 : DRAW-SCREEN ( address line col -- ) GROUP DUP PAPERS + @ SWAP DIFFS + @ ROT AND XOR SWAP ! ;
 : DRAW-BORDER ( address count -- ) BORDER @ EIGHT -ROT 0 ?DO 2DUP ! 8 + LOOP 2DROP ;
+: DRAW-ROW ( address line -- ) \ all forty groups have already been fetched by the ULA
+ DUP CELLS LINE-ADDRESS + @ SWAP 3 RSHIFT 5 LSHIFT ATTRS +
+ FLASH-OFFSET @ { at bits attrs flash }
+ at 4 DRAW-BORDER at 288 + 4 DRAW-BORDER
+ 32 0 DO
+  bits I + C@ CELLS EXPAND + @
+  attrs I + C@ CELLS flash + DUP PAPERS + @ SWAP DIFFS + @ ROT AND XOR
+  at 32 + I CELLS + !
+ LOOP ;
 : DRAW-PART ( end start -- ) \ groups of NEXT-ROW
  NEXT-ROW @ DUP 320 * PIXELS + { row at }
  row 24 - DUP 192 U< 0= IF DROP 2DUP - DUP 0> IF SWAP 8 * at + SWAP DRAW-BORDER ELSE 2DROP THEN DROP EXIT THEN { line }
+ FAST-OPTIONS 1 AND IF 2DUP - 40 = IF 2DROP at line DRAW-ROW EXIT THEN THEN
  ?DO I 4 - DUP 32 U< IF at I 8 * + line ROT DRAW-SCREEN ELSE DROP at I 8 * + 1 DRAW-BORDER THEN LOOP ;
 : SCREEN-TO ( t -- ) \ draw the groups that show the state before t
  BEGIN NEXT-ROW @ 240 < WHILE
@@ -179,7 +190,12 @@ DEFER EAR ( -- 64|0 ) \ the EAR input: 64 flips bit 6, as a tape signal does in 
 : NOTHING-THERE ( port -- byte ) DROP FLOATING ;
 ' NOTHING-THERE IS ODD-PORT
 : ULA-WRITE ( byte -- )
- NOW FRAME-BASE @ FRAME-T + MIN SOUND-TO CYCLES @ SCREEN-TO DUP ULA-BYTE ! DUP 7 AND BORDER ! 254 NOW 1+ ZX-OUT-EVENT! ;
+ \ Keep every event. AY writes and the frame boundary still flush the shared queue.
+ FAST-OPTIONS 4 AND 0= ZX-EVENT-COUNT @ ZX-EVENT-INDEX @ - 1000 >= OR IF
+  NOW FRAME-BASE @ FRAME-T + MIN SOUND-TO
+ THEN
+ FAST-OPTIONS 2 AND IF DUP 7 AND BORDER @ <> IF SCREEN-NOW THEN ELSE CYCLES @ SCREEN-TO THEN
+ DUP ULA-BYTE ! DUP 7 AND BORDER ! 254 NOW 1+ ZX-OUT-EVENT! ;
 \ The CPU adds 4 T-states after these. Fuse: the T-state, then the ULA (wait, 2) or, at $40-$7F, 3 times
 \ wait and 1; the read is after that, the write after the first T-state.
 : CONTENDED? ( port -- flag ) 8 RSHIFT CONTEND-PAGES + C@ ;
