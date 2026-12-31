@@ -20,6 +20,7 @@
 ~~~powershell
 ./scripts/code-space.ps1 -Root .work/base
 ./scripts/code-space.ps1 -Root .work/current
+python -B tests/perf_compare.py .work/base .work/current
 python -B tests/perf_compare.py .work/base .work/current --options 0 1 2 3 4 5 6 7
 foreach ($name in 'base','current') {
     Push-Location ".work/$name"
@@ -34,9 +35,11 @@ foreach ($name in 'base','current') {
 }
 ~~~
 
-FAST-OPTIONS は起動時に指定する。0 は従来経路、1 は完全行描画、2 は枠色変更時の同期、4 は音源同期の削減。併用時は値を足す。描画・音源の境界試験は対象の設定を内部で切り替える。比較試験は固定シードで合成したプログラムを使い、イベント投入の全履歴と各フレーム末の状態を別プロセスで比較する。
+FAST-OPTIONS の既定値は 1（案 A のみ）。0 は従来経路、1 は完全行描画、2 は枠色変更時の同期、4 は音源同期の削減。併用時は値を足す。描画・音源の境界試験は対象の設定を内部で切り替える。比較試験は固定シードで合成したプログラムを使い、イベント投入の全履歴と各フレーム末の状態を別プロセスで比較する。
 
-## 計時
+## 構成別の計時
+
+以下は当初の3案比較の手順。採用判定に使った交互測定と表示込みの結果は[評価結果](performance-results.md)を参照。
 
 他の試験を終えてから実行する。各ファイルは新規作成のみ。各行の total1～5 はそれぞれ600フレームの合計時間（µs）、median_us は中央値をフレーム数で割った整数値。比較には生値の中央値を使う。
 

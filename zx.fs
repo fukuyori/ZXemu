@@ -83,7 +83,7 @@ RAM CONSTANT MEMORY
 VARIABLE BORDER       \ 0-7
 VARIABLE FLASH-OFFSET \ 0, or 256 cells in the 16 pictures of 32 with the flashing colours swapped
 VARIABLE NEXT-ROW VARIABLE NEXT-COL VARIABLE NEXT-FIXED \ the first group not drawn, and its T-state
-0 VALUE FAST-OPTIONS \ bit 0: whole rows, bit 1: border sync, bit 2: sound sync
+1 VALUE FAST-OPTIONS \ bit 0: whole rows (default), bit 1: border sync, bit 2: sound sync
 : GROUP ( line col -- byte attribute-entry ) \ of the screen
  OVER CELLS LINE-ADDRESS + @ OVER + C@ CELLS EXPAND + @ -ROT
  SWAP 3 RSHIFT 5 LSHIFT + ATTRS + C@ CELLS FLASH-OFFSET @ + ;
